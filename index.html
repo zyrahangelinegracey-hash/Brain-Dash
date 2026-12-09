@@ -1,0 +1,219 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1"><meta name=theme-color content="#171a36"><meta name=apple-mobile-web-app-capable content="yes"><meta name=mobile-web-app-capable content="yes"><link rel=manifest href="manifest.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- HTML: 3D canvas, lobby, menus and run HUD. Styling is in style.css, rules in game.js, 3D in world3d.js. -->
+<title>Brain Dash</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+
+<canvas id="c" aria-label="Runner track"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<p class="no-webgl" id="noWebgl" hidden>This device or browser has 3D graphics (WebGL) turned off, so the track can't be drawn.</p>
+
+<main class="wrap">
+  <section id="menu" data-view="run">
+    <header>
+      <div class="brand"><h1>Brain<span>Dash</span></h1></div>
+      <div class="wallet" aria-label="Banked coins"><svg width="22" height="22" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="#ffc21f" stroke="#171a36"/><circle cx="7" cy="7" r="3" fill="#ffe680"/></svg><b id="wallet">0</b></div>
+    </header>
+
+    <div class="screens">
+    <div class="view" id="view-run">
+      <p class="best" id="bestLine"></p>
+      <div class="panel result" id="result" hidden>
+        <div class="rhead"><b>Run complete</b><span class="badge" id="rBadge" hidden>New best!</span><button class="close" id="resultClose" aria-label="Close results">✕</button></div>
+        <div class="rscore"><small>Score</small><b id="rScore">0</b></div>
+        <div class="rstats">
+          <div><small>Coins</small><b id="rCoins">0</b></div>
+          <div><small>Correct</small><b id="rCorrect">0/0</b></div>
+          <div><small>Streak</small><b id="rStreak">0</b></div>
+          <div><small>Distance</small><b id="rDistance">0m</b></div>
+        </div>
+        <p class="shopMsg" id="achievementMsg" role="status"></p>
+      </div>
+      <div class="spacer"></div>
+      <div class="heroRow">
+        <div><h2 id="heroName">Rex</h2><p id="heroPerk"></p></div>
+        <button class="ghost" id="changeBtn">Change</button>
+      </div>
+      <div class="learning-selects">
+        <label>Subject<select id="subject"></select></label>
+        <label>Topic<select id="topic"></select></label>
+        <label>Mode<select id="mode"><option value="challenge">Challenge</option><option value="learning">Learning</option></select></label>
+        <label>Difficulty<select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label>
+      </div>
+      <div class="launch-actions">
+        <button class="tutorial-replay" id="tutorialBtn" aria-label="How to play">?</button>
+        <button class="go" id="goBtn">Play</button>
+      </div>
+    </div>
+
+    <div class="view" id="view-learning" hidden>
+      <div class="shopHead"><h2>Learning Hub</h2><span class="hint">Choose a subject and topic</span></div>
+      <div class="subjectGrid" id="subjectGrid"></div>
+      <div class="panel"><h2 id="learningTitle">Selected lesson</h2><p id="learningDescription" class="hint"></p><div class="topicPills" id="topicPills"></div></div>
+    </div>
+
+    <div class="view" id="view-custom" hidden>
+      <div class="shopHead"><h2>Custom Subjects</h2><span class="hint">Create and back up your own questions</span></div>
+      <div class="customToolbar"><button class="buy" id="newSubjectBtn">New subject</button><button class="ghost" id="exportSubjectsBtn">Export JSON</button><button class="ghost" id="importSubjectsBtn">Import JSON</button><input id="importSubjectsFile" type="file" accept="application/json,.json" hidden></div>
+      <div class="panel" id="newSubjectForm" hidden>
+        <h2>New subject</h2>
+        <div class="customForm">
+          <label>Subject name<input id="newSubjectName" maxlength="40" placeholder="e.g. Space Facts"></label>
+          <label>Description (optional)<input id="newSubjectDesc" maxlength="120" placeholder="What is this subject about?"></label>
+        </div>
+        <div class="customActions"><button class="go" id="createSubject">Create subject</button><button class="ghost" id="cancelSubject">Cancel</button></div>
+        <p class="shopMsg" id="newSubjectMsg" role="status"></p>
+      </div>
+      <div class="customGrid" id="customSubjectList"></div>
+      <div class="panel" id="customEditor" hidden>
+        <h2 id="customEditorTitle">Question editor</h2>
+        <div class="customForm">
+          <label>Question<textarea id="customQuestion" rows="3"></textarea></label>
+          <label>Answer A<input id="customAnswerA"></label><label>Answer B<input id="customAnswerB"></label><label>Answer C<input id="customAnswerC"></label>
+          <label>Correct<select id="customCorrect"><option value="0">A</option><option value="1">B</option><option value="2">C</option></select></label>
+          <label>Topic<input id="customTopic"></label>
+          <label>Difficulty<select id="customDifficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label>
+          <label>Explanation<textarea id="customExplanation" rows="2"></textarea></label>
+        </div>
+        <div class="customActions"><button class="go" id="saveCustomQuestion">Save question</button><button class="ghost" id="cancelCustomQuestion">Cancel</button></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-achievements" hidden>
+      <div class="shopHead"><h2>Achievements</h2><span class="hint">Earn coins by reaching milestones.</span></div>
+      <div class="achievementGrid" id="achievementGrid"></div>
+    </div>
+
+    <div class="view" id="view-stats" hidden>
+      <div class="shopHead"><h2>Learning Statistics</h2><span class="hint">Based on actual gameplay</span></div>
+      <div class="statGrid" id="statGrid"></div>
+      <div class="panel"><h2>Subject progress</h2><div id="subjectStats" class="subjectStats"></div></div>
+    </div>
+
+    <div class="view" id="view-settings" hidden>
+      <div class="panel settings">
+        <h2>Game settings</h2>
+        <label><span>Music volume</span><input id="musicVolume" type="range" min="0" max="1" step="0.05"></label>
+        <label><span>Sound effects</span><input id="sfxVolume" type="range" min="0" max="1" step="0.05"></label>
+        <label><span>Music</span><input id="musicEnabled" type="checkbox"></label>
+        <label><span>Sound effects</span><input id="sfxEnabled" type="checkbox"></label>
+        <label><span>Screen shake</span><input id="shakeEnabled" type="checkbox"></label>
+        <label><span>Reduced motion</span><input id="reducedMotion" type="checkbox"></label>
+      </div>
+    </div>
+
+    <div class="view" id="view-shop" hidden>
+      <div class="shopHead"><h2>Runners</h2><span class="hint">Earn coins by running and answering.</span></div>
+      <p class="shopMsg" id="shopMsg" role="status"></p>
+      <div class="shopGrid" id="shopGrid"></div>
+      <div class="shopHead"><h2>Power-up upgrades</h2><span class="hint">Permanent boosts for every run.</span></div>
+      <div class="upgradeGrid" id="upgradeGrid"></div>
+    </div>
+
+    <div class="view guide" id="view-guide" hidden>
+      <div class="panel">
+        <h2>Controls</h2>
+        <ul>
+          <li><span class="kbd">SWIPE</span><span><b>Left or right</b>Change lane. Arrow keys or A / D also work.</span></li>
+          <li><span class="kbd">UP</span><span><b>Jump</b>Clear low barriers. Up arrow, W or Space.</span></li>
+          <li><span class="kbd">DOWN</span><span><b>Slide</b>Duck under high bars. Down arrow or S.</span></li>
+          <li><span class="kbd">P</span><span><b>Pause</b>Pause button, P or Esc.</span></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>Power-ups</h2>
+        <p class="hint" style="margin:4px 0 0">Glowing orbs float in the lanes. Run through one to use it.</p>
+        <ul id="puList"></ul>
+      </div>
+      <div class="panel">
+        <h2>Quiz gates</h2>
+        <ul>
+          <li><span class="kbd">A B C</span><span><b>Pick a lane</b>Run through the lane with the right answer. A wrong answer costs a life.</span></li>
+          <li><span class="kbd">+10</span><span><b>Coin bonus</b>Each right answer pays 10 coins. Five in a row earns a life back.</span></li>
+        </ul>
+      </div>
+    </div>
+    </div>
+
+    <div class="more-sheet" id="moreSheet" hidden>
+      <button id="tab-custom" aria-selected="false">Custom subjects</button>
+      <button id="tab-stats" aria-selected="false">Stats</button>
+      <button id="tab-guide" aria-selected="false">Guide</button>
+      <button id="tab-settings" aria-selected="false">Settings</button>
+    </div>
+    <nav class="tabs" aria-label="Menu">
+      <button id="tab-shop" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.4 12H5.4zM8 8V6a4 4 0 0 1 8 0v2h-2V6a2 2 0 0 0-4 0v2z"/></svg><span>Shop</span></button>
+      <button id="tab-learning" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5c3-1.5 6-1 8 .8V20c-2-1.600-5-2-8-.8zM21 5c-3-1.500-6-1-8 .8V20c2-1.600 5-2 8-.8z"/></svg><span>Learn</span></button>
+      <button id="tab-run" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Home</span></button>
+      <button id="tab-achievements" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h4v3a4 4 0 0 1-4.400 4A5 5 0 0 1 13 14.900V18h3v3H8v-3h3v-3.100A5 5 0 0 1 7.400 12 4 4 0 0 1 3 8V5h4zm-2 4v1a2 2 0 0 0 2 2V7zm14 0h-2v3a2 2 0 0 0 2-2z"/></svg><span>Awards</span></button>
+      <button id="tab-more" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zm0 5.500h16v3H4zM4 16h16v3H4z"/></svg><span>More</span></button>
+    </nav>
+  </section>
+
+  <div id="game" hidden>
+    <section class="hud" aria-label="Run status">
+      <button class="mini" id="pauseBtn" aria-label="Pause">❚❚</button>
+      <div class="lives" id="hLives" aria-label="Lives"></div>
+      <div class="scorebox">
+        <b id="hScore">0</b>
+        <div class="coinbox"><svg width="22" height="22" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="#ffc21f" stroke="#171a36"/><circle cx="7" cy="7" r="3" fill="#ffe680"/></svg><b id="hCoins">0</b></div>
+        <div class="streakbox"><small>Streak</small><b id="hStreak">0</b></div>
+      </div>
+    </section>
+    <div class="card" id="card" hidden>
+      <div class="cat" id="cCat"></div>
+      <div class="q" id="cQ"></div>
+      <div class="opts">
+        <div class="opt a"><b>A</b><span></span></div>
+        <div class="opt b"><b>B</b><span></span></div>
+        <div class="opt c"><b>C</b><span></span></div>
+      </div>
+      <div class="res" id="cRes"></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="mapname" id="mapName"></div>
+    <p class="fullscreen-note" id="fullscreenNote" role="status" hidden></p>
+    <div class="pause" id="pause" hidden>
+      <div class="pbox">
+        <h3>Paused</h3>
+        <button class="go" id="resumeBtn">Resume</button>
+        <button class="ghost" id="quitBtn">End run</button>
+      </div>
+    </div>
+  </div>
+  <div class="tutorial-overlay" id="tutorial" hidden>
+    <section class="tutorial" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+      <div class="tutorial-topline">
+        <span class="tutorial-kicker" id="tutorialKicker">RUN GUIDE · 01 / 04</span>
+        <button class="tutorial-skip" id="tutorialSkip">Skip</button>
+      </div>
+      <div class="tutorial-icon" id="tutorialIcon" aria-hidden="true">↔</div>
+      <h2 id="tutorialTitle">Change lanes</h2>
+      <p id="tutorialCopy"></p>
+      <div class="tutorial-control" id="tutorialControl"></div>
+      <div class="tutorial-progress" role="progressbar" aria-label="Tutorial progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1">
+        <span id="tutorialProgress"></span>
+      </div>
+      <div class="tutorial-actions">
+        <button class="ghost" id="tutorialBack" disabled>Back</button>
+        <button class="go" id="tutorialNext">Next</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="questions.js"></script>
+<script src="questions-extra-computer.js"></script>
+<script src="questions-extra-english-history-geography.js"></script>
+<script src="questions-extra-filipino.js"></script>
+<script src="questions-extra-general.js"></script>
+<script src="questions-extra-math-science.js"></script>
+<script src="questions-extra-technology-literature.js"></script>
+<script src="three.min.js"></script>
+<script src="world3d.js"></script>
+<script src="game.js"></script>
+
+</body></html>
